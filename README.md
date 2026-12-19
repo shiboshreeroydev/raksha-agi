@@ -7,15 +7,14 @@ a QLoRA fine-tune of **Qwen/Qwen2.5-Coder-7B-Instruct** (Apache-2.0 — commerci
 use permitted) on a purpose-built defensive security dataset, with an
 enterprise API service for private deployment.
 
-> **Status: trained to step 1400/1452, GGUF rescue in progress.** Kaggle
-> training (2026-12-19, T4 x2) reached epoch 1.926/2 with train loss 0.0415
-> and eval loss 0.0427 before the 12h session timeout; the checkpoint-1400
-> LoRA adapter survived. Smoke tests (identity / defensive / refusal) all
-> passed during the merge rescue; the first merge run then hit a disk-full
-> error during GGUF conversion, and a disk-managed v2 notebook
-> (`raksha-agi-merge-gguf.ipynb`, see `MERGE_RUN_GUIDE.md`) is being used to
-> finish the GGUF export. No held-out benchmark scores are claimed until the
-> GGUF exists and `eval/run_eval.py` has run against it.
+> **Status: GGUF ready and published.** Training reached step 1400/1452
+> (epoch 1.926/2, train loss 0.0415, eval loss 0.0427) before the 12h Kaggle
+> timeout; smoke tests (identity / defensive / refusal) passed; merge v3
+> produced `raksha-agi-v1.0-q4_k_m.gguf` (4.68 GB, SHA-256
+> `48bf0bb8c3b47e6c8d0f6f0b2f2ba5c63ef4d9c02e02e48e6b53dd8a7a5eae8a`).
+> Model + adapter: https://huggingface.co/shiboshreeroy/raksha-agi-v1.0
+> No held-out benchmark scores are claimed until `eval/run_eval.py` has run
+> against the GGUF and a PC Ollama test passes.
 >
 > **Honest capability note:** a 7B open model trained on Kaggle cannot equal a
 > frontier proprietary system (Claude-class) in general reasoning. Raksha-AGI is

@@ -10,7 +10,7 @@
 | Training data | 11,623 train / 1,005 validation defensive SFT rows (see DATASET_CARD.md) |
 | Export | GGUF Q4_K_M (~4.7 GB expected) for Ollama; adapter + merged weights from Kaggle run |
 | Languages | English, Bangla, Banglish |
-| **Status** | **Trained to step 1400/1452 (epoch 1.926/2), GGUF rescue in progress.** Kaggle run timed out at 12h; train loss 0.0415, eval loss 0.0427; smoke identity/defensive/refusal passed; adapter checkpoint-1400 exists, final GGUF pending disk-managed merge re-run. No held-out benchmark scores yet. |
+| **Status** | **GGUF published:** huggingface.co/shiboshreeroy/raksha-agi-v1.0 — Q4_K_M 4.68 GB, SHA-256 48bf0bb8…eae8a; trained step 1400/1452, loss 0.0415/eval 0.0427, smoke passed; held-out eval + PC test pending. |
 
 ## Intended use
 Defensive security assistance for engineering/SOC/compliance teams: secure code
