@@ -1,0 +1,10 @@
+{
+  "model": "Raksha-AGI Lite (fallback only)",
+  "developed_by": "Shiboshree Roy",
+  "base_model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "base_license": "Apache-2.0",
+  "when": "Only if 7B training/serving hardware is unavailable; noticeably weaker reasoning.",
+  "lora": {"r": 32, "alpha": 64, "dropout": 0.05},
+  "training": {"epochs": 3, "max_length": 2048, "per_device_batch": 4, "gradient_accumulation": 4},
+  "note": "Do NOT use the 3B Qwen2.5-Coder for enterprise: it is Qwen Research License (non-commercial)."
+}

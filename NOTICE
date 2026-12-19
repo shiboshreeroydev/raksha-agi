@@ -1,0 +1,6 @@
+Raksha-AGI v1.0
+Developed by Shiboshree Roy
+
+Base model: Qwen/Qwen2.5-Coder-7B-Instruct by Alibaba Qwen team,
+licensed under Apache License 2.0. Commercial use permitted with attribution.
+Keep this NOTICE and the Apache-2.0 license text with redistributions.

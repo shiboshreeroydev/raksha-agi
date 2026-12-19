@@ -1,0 +1,9 @@
+.env
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+*.gguf
+output/
+raksha-agi-merged/
+eval/eval_results.json

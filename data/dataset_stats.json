@@ -1,0 +1,50 @@
+{
+  "seed": 20261219,
+  "train_rows": 11623,
+  "val_rows": 1005,
+  "eval_tasks": 200,
+  "by_domain": {
+    "access_control": 704,
+    "api_security": 704,
+    "architecture_threat_modeling": 704,
+    "auth_session": 704,
+    "cloud_iam": 704,
+    "compliance": 704,
+    "container_kubernetes": 704,
+    "detection_engineering": 704,
+    "identity": 60,
+    "incident_response": 704,
+    "javascript_typescript": 704,
+    "laravel_php": 704,
+    "phishing": 704,
+    "python": 704,
+    "safety_refusal": 600,
+    "soc_log_analysis": 704,
+    "sql_database": 704,
+    "vuln_management": 704,
+    "web_vuln_prevention": 704
+  },
+  "by_language": {
+    "banglish": 1394,
+    "bn": 2270,
+    "en": 8964
+  },
+  "by_task_type": {
+    "checklist": 1260,
+    "code_fix": 1181,
+    "detection": 1236,
+    "executive": 1238,
+    "explain": 1125,
+    "identity": 60,
+    "refusal": 600,
+    "remediation": 1270,
+    "report": 1317,
+    "review": 1292,
+    "ticket": 1265,
+    "verification": 784
+  },
+  "findings_library": 136,
+  "domains": 17,
+  "generation": "synthetic template+scenario generated (deterministic, seed fixed)",
+  "safety": "defensive-only; banned-pattern and secret scan passed in generator"
+}

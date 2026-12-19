@@ -1,0 +1,17 @@
+{
+  "model": "Raksha-AGI v1.0",
+  "developed_by": "Shiboshree Roy",
+  "base_model": "Qwen/Qwen2.5-Coder-7B-Instruct",
+  "base_license": "Apache-2.0 (commercial use permitted; keep license/NOTICE attribution)",
+  "method": "QLoRA (NF4 4-bit, double quant), fp16 compute (T4 has no bf16)",
+  "lora": {"r": 64, "alpha": 128, "dropout": 0.05,
+           "target_modules": ["q_proj","k_proj","v_proj","o_proj","gate_proj","up_proj","down_proj"]},
+  "training": {"epochs": 2, "max_length": 2048, "per_device_batch": 2,
+               "gradient_accumulation": 8, "learning_rate": 0.0001,
+               "scheduler": "cosine", "warmup_ratio": 0.03, "seed": 20261219,
+               "gradient_checkpointing": true, "save_only_model": true},
+  "hardware": "Kaggle GPU T4 x2, Internet ON",
+  "fallback_if_oom": "per_device_batch=1, gradient_accumulation=16, max_length=1024",
+  "export": "merge adapter (latest checkpoint) -> GGUF Q4_K_M via llama.cpp",
+  "status": "NOT YET TRAINED - package ready for Kaggle run"
+}

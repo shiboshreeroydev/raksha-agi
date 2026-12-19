@@ -1,0 +1,19 @@
+services:
+  raksha-api:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # REQUIRED: set a strong key in your shell/.env - never commit real keys
+      RAKSHA_API_KEYS: "${RAKSHA_API_KEYS:?set RAKSHA_API_KEYS}"
+      RAKSHA_BACKEND_TYPE: "${RAKSHA_BACKEND_TYPE:-ollama}"
+      # host.docker.internal reaches Ollama running on the host machine
+      RAKSHA_BACKEND_URL: "${RAKSHA_BACKEND_URL:-http://host.docker.internal:11434}"
+      RAKSHA_BACKEND_MODEL: "${RAKSHA_BACKEND_MODEL:-raksha-agi}"
+      RAKSHA_RATE_LIMIT_PER_MINUTE: "${RAKSHA_RATE_LIMIT_PER_MINUTE:-60}"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    read_only: true
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
