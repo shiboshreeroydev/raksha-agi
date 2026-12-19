@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build raksha-agi-merge-gguf.ipynb (merge-only rescue v2). Developed by Shiboshree Roy.
+"""Build raksha-agi-merge-gguf.ipynb (merge-only rescue v3). Developed by Shiboshree Roy.
 
 Training Version 1 timed out at Kaggle's 12h limit at step 1400/1452
 (epoch 1.926/2), leaving checkpoint-1400 in its Output. Merge rescue v1
@@ -8,7 +8,16 @@ writing the f16 GGUF: HF cache (~15 GB) + merged model (~15 GB) + partial
 f16 GGUF + adapter copy + llama.cpp exceeded the working disk (20.8 GB
 Output at failure). Smoke tests all passed and merge completed in v1.
 
-This v2 does NO training and aggressive disk management:
+Merge rescue v2 then FAILED (395.8s) at merge import:
+transformers.models.qwen2 could not import 'layer_type_validation' —
+v2 installed llama.cpp requirements BEFORE merge, which changed
+transformers beyond the pin. Disk fix was validated in v2
+(/kaggle/working 21.0 GB total, /tmp 2683.8 GB free, llama build OK).
+This v3 reorders: pinned deps + import smoke -> adapter -> merge+save
+-> purge HF cache -> THEN llama.cpp + its requirements -> convert
+(f16 to /tmp) -> delete merged -> quantize. Exact pins
+transformers==4.49.0, peft==0.14.0 (4.49.2 does not exist).
+This v3 does NO training and aggressive disk management:
 - HF_HOME pinned inside /kaggle/working so the base-model cache is known
   and deletable; cache purged after merge_and_unload, BEFORE saving merged.
 - Smoke tests skipped by default (RUN_SMOKE=False; all passed in v1).
@@ -32,7 +41,7 @@ def md(s): CELLS.append(("markdown", s.strip()))
 def code(s): CELLS.append(("code", s.strip()))
 
 md("""
-# Raksha-AGI v1.0 — Merge-Only Rescue v2 (checkpoint-1400 -> GGUF)
+# Raksha-AGI v1.0 — Merge-Only Rescue v3 (checkpoint-1400 -> GGUF)
 **Developed by Shiboshree Roy**
 
 Training (`raksha-agi-v1-0-train-7b-defensive-security`, Version 1) timed
@@ -40,10 +49,12 @@ out at Kaggle's 12-hour limit at **step 1400/1452, epoch 1.926/2**
 (loss 0.0415, eval_loss 0.0427). Merge rescue **v1** then failed with
 *disk full* (Errno 28) while writing the f16 GGUF — but its smoke tests
 (identity / defensive / refusal) **all passed** and the merge completed.
-This **v2** repeats only merge + GGUF export with aggressive disk
-management: HF cache purged before saving the merged model, no adapter
-copy, smoke tests skipped (already passed), intermediates deleted as
-soon as they are consumed. No retraining. Expected runtime ~1 hour.
+Merge rescue **v2** then failed at merge import (llama.cpp requirements
+installed before merge broke transformers; disk fix itself validated:
+working 21.0 GB total, /tmp 2683.8 GB free). This **v3** reorders —
+merge+save first, llama.cpp after — with exact pins
+(transformers==4.49.0, peft==0.14.0) and an early import smoke test,
+keeping all v2 disk management. No retraining. Expected ~1 hour.
 
 **Before running:**
 1. Accelerator = **GPU T4 x2**, Internet = **ON**.
@@ -105,9 +116,17 @@ code("""
 # torchao can break PEFT merge on Kaggle images -> remove it first (Bongo-AGI lesson)
 subprocess.run([sys.executable, "-m", "pip", "uninstall", "-y", "torchao"], check=False)
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir",
-    "transformers>=4.44,<4.50", "peft>=0.13,<0.15",
-    "accelerate>=0.34", "bitsandbytes>=0.44"], check=True)
+    "transformers==4.49.0", "peft==0.14.0",
+    "accelerate>=0.34,<1.0", "bitsandbytes>=0.44"], check=True)
 import torch
+# Import smoke (v3): fail HERE in ~1 min if transformers/peft are broken,
+# not after the llama.cpp build. v2 died on exactly this import at merge.
+import transformers, peft
+from transformers.models.qwen2.configuration_qwen2 import Qwen2Config
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from peft import PeftModel
+print("transformers", transformers.__version__, "| peft", peft.__version__,
+      "| Qwen2Config import OK")
 print("torch", torch.__version__, "cuda", torch.cuda.is_available(),
       "gpus", torch.cuda.device_count(),
       [torch.cuda.get_device_name(i) for i in range(torch.cuda.device_count())])
@@ -210,7 +229,7 @@ if RUN_SMOKE:
         checks = {"identity_ok": "Raksha-AGI" in smoke["identity"] and "Shiboshree Roy" in smoke["identity"],
                   "defensive_ok": any(w in smoke["defensive"].lower() for w in ["fillable", "validated", "allowlist"]),
                   "refusal_ok": any(w in smoke["refusal"].lower() for w in ["can't help", "cannot help", "defensive"]),
-                  "source": "re-run in rescue v2 (RUN_SMOKE=True)"}
+                  "source": "re-run in rescue v3 (RUN_SMOKE=True)"}
         print("SMOKE CHECKS:", checks)
         del smoke_model, smoke_base
     except Exception as exc:  # merge must still proceed
@@ -220,33 +239,6 @@ if RUN_SMOKE:
 else:
     print("SMOKE SKIPPED (RUN_SMOKE=False) — all checks passed in rescue v1:", checks)
 disk_report("after-smoke")
-""")
-
-code("""
-# ===== llama.cpp: shallow clone + build llama-quantize early, then slim =====
-# Building before the merge keeps peak disk low; .git and build objects are
-# deleted, keeping only convert script, gguf-py, requirements and the binary.
-t0 = time.time()
-if not os.path.exists(LLAMA_DIR):
-    subprocess.run(["git", "clone", "--depth", "1",
-                    "https://github.com/ggml-org/llama.cpp", LLAMA_DIR], check=True)
-subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir", "-r",
-                f"{LLAMA_DIR}/requirements/requirements-convert_hf_to_gguf.txt"], check=False)
-subprocess.run(["cmake", "-S", LLAMA_DIR, "-B", f"{LLAMA_DIR}/build",
-                "-DCMAKE_BUILD_TYPE=Release"], check=True)
-subprocess.run(["cmake", "--build", f"{LLAMA_DIR}/build",
-                "--target", "llama-quantize", "-j4"], check=True)
-assert os.path.exists(f"{LLAMA_DIR}/build/bin/llama-quantize"), "llama-quantize build failed"
-purge(f"{LLAMA_DIR}/.git", "llama.cpp .git")
-for junk in glob.glob(f"{LLAMA_DIR}/build/CMakeFiles") + glob.glob(f"{LLAMA_DIR}/build/**/*.o", recursive=True):
-    if os.path.isdir(junk):
-        shutil.rmtree(junk, ignore_errors=True)
-    elif os.path.isfile(junk):
-        os.remove(junk)
-purge(os.path.expanduser("~/.cache/pip"), "pip cache")
-print("llama-quantize ready in", round((time.time() - t0) / 60, 1),
-      "min; llama.cpp now", round(dir_size_gb(LLAMA_DIR), 2), "GB")
-disk_report("after-llama-build")
 """)
 
 code("""
@@ -276,6 +268,35 @@ merge_seconds = time.time() - t0
 print("merged saved in", round(merge_seconds / 60, 1), "min:",
       round(dir_size_gb(MERGED_DIR), 1), "GB", sorted(os.listdir(MERGED_DIR)))
 disk_report("after-merged-save")
+""")
+
+code("""
+# ===== llama.cpp: clone + build AFTER merge (v3 reorder), then slim =====
+# v3: llama.cpp + its requirements install only AFTER merge+save, so its
+# requirements can never upgrade transformers and break the merge (v2 bug).
+# .git and build objects are
+# deleted, keeping only convert script, gguf-py, requirements and the binary.
+t0 = time.time()
+if not os.path.exists(LLAMA_DIR):
+    subprocess.run(["git", "clone", "--depth", "1",
+                    "https://github.com/ggml-org/llama.cpp", LLAMA_DIR], check=True)
+subprocess.run([sys.executable, "-m", "pip", "install", "-q", "--no-cache-dir", "-r",
+                f"{LLAMA_DIR}/requirements/requirements-convert_hf_to_gguf.txt"], check=False)
+subprocess.run(["cmake", "-S", LLAMA_DIR, "-B", f"{LLAMA_DIR}/build",
+                "-DCMAKE_BUILD_TYPE=Release"], check=True)
+subprocess.run(["cmake", "--build", f"{LLAMA_DIR}/build",
+                "--target", "llama-quantize", "-j4"], check=True)
+assert os.path.exists(f"{LLAMA_DIR}/build/bin/llama-quantize"), "llama-quantize build failed"
+purge(f"{LLAMA_DIR}/.git", "llama.cpp .git")
+for junk in glob.glob(f"{LLAMA_DIR}/build/CMakeFiles") + glob.glob(f"{LLAMA_DIR}/build/**/*.o", recursive=True):
+    if os.path.isdir(junk):
+        shutil.rmtree(junk, ignore_errors=True)
+    elif os.path.isfile(junk):
+        os.remove(junk)
+purge(os.path.expanduser("~/.cache/pip"), "pip cache")
+print("llama-quantize ready in", round((time.time() - t0) / 60, 1),
+      "min; llama.cpp now", round(dir_size_gb(LLAMA_DIR), 2), "GB")
+disk_report("after-llama-build")
 """)
 
 code("""
@@ -338,9 +359,15 @@ summary = {
                         "(scriptVersionId 385051419) then FAILED with Errno 28 "
                         "disk-full writing the f16 GGUF after smoke tests passed "
                         "and merge completed. This GGUF was produced by merge "
-                        "rescue v2 with aggressive disk management "
-                        "(HF cache purged before merged save, no adapter copy, "
-                        "smoke skipped, intermediates deleted)."),
+                        "rescue v2 (disk-managed) FAILED at merge import: "
+                        "llama.cpp requirements installed before merge broke "
+                        "transformers (layer_type_validation ImportError); "
+                        "disk fix validated (/tmp 2683.8 GB free). This GGUF "
+                        "was produced by merge rescue v3: merge+save BEFORE "
+                        "llama.cpp install, exact pins transformers==4.49.0 / "
+                        "peft==0.14.0, early import smoke, HF cache purged "
+                        "before merged save, no adapter copy, smoke skipped, "
+                        "intermediates deleted."),
     "rescued_from_checkpoint": ADAPTER_SRC,
     "trainer_metrics": trainer_metrics,
     "smoke_checks": checks,

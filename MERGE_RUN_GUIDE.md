@@ -14,6 +14,15 @@ this merge-only notebook turns it into the GGUF. Expected runtime ~1 hour.
 > and slims llama.cpp, deletes the merged model before quantizing, and
 > picks the intermediate GGUF (f16 on /tmp or working, else q8_0) by
 > free space. Disk usage is printed before/after every big step.
+>
+> **v3 reorder fix (2026-12-19):** v2 failed at merge import —
+> llama.cpp requirements installed *before* merge broke transformers
+> (`layer_type_validation` ImportError); the disk fix itself validated
+> (working 21.0 GB total, /tmp 2683.8 GB free). v3 merges + saves
+> **before** installing llama.cpp, pins `transformers==4.49.0` /
+> `peft==0.14.0` exactly, and smoke-imports Qwen2Config in the deps
+> cell so any breakage fails in ~1 minute, not after the build.
+> Import as a new notebook (e.g. `raksha-agi-v1-0-merge-gguf-rescue-v3`).
 
 ## English steps
 1. **Import the notebook:** Kaggle → Code → New Notebook → File → Import
@@ -26,8 +35,9 @@ this merge-only notebook turns it into the GGUF. Expected runtime ~1 hour.
    `raksha-agi-dataset` — no training data is needed.)
 4. **Run:** click **Save & Run All** (important — this makes the GGUF output
    persist). Do not just run cells interactively.
-5. **Wait ~1 hour:** dependency install, llama.cpp build, base-model
+5. **Wait ~1 hour:** dependency install + import smoke, base-model
    download (~15 GB, cache purged before merged save), CPU merge,
+   then llama.cpp clone/build,
    GGUF Q4_K_M export. Smoke tests are skipped (passed in v1).
 6. **Download outputs:** `raksha-agi-v1.0-q4_k_m.gguf` (~4.7 GB) and
    `training_summary.json` (honest timeout + v1 disk-full record, trainer
